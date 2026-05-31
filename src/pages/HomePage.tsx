@@ -9,6 +9,10 @@ export function HomePage() {
   const allRecipes = useQuery({ queryKey: ["recipes"], queryFn: recipesApi.getAll });
   const randomRecipe = useQuery({ queryKey: ["recipes", "random"], queryFn: recipesApi.getRandom });
 
+  if (allRecipes.isError || randomRecipe.isError) {
+    return <p>{t("common.error")}</p>;
+  }
+
   return (
     <div className="page">
       <section className="hero">
@@ -28,6 +32,7 @@ export function HomePage() {
 
       <section>
         <SectionHeading title={t("home.latest")} />
+        {allRecipes.isLoading ? <p>{t("common.loading")}</p> : null}
         <div className="grid">
           {allRecipes.data?.map((recipe) => (
             <RecipeCard key={recipe.recipeId ?? recipe.title} recipe={recipe} />

@@ -5,9 +5,10 @@ import type { Recipe } from "../shared/api/types";
 import { recipesApi, tagsApi } from "../shared/api/services";
 import { RecipeCard } from "../shared/components/RecipeCard";
 import { SectionHeading } from "../shared/components/SectionHeading";
+import { localizeTag } from "../shared/localization/entityLocalization";
 
 export function BrowsePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [search, setSearch] = useState("");
   const [selectedTagId, setSelectedTagId] = useState<number | "all">("all");
 
@@ -40,6 +41,9 @@ export function BrowsePage() {
     return searched.filter((recipe) => visibleIds.has(recipe.recipeId));
   }, [selectedTagId, recipesQuery.data, byTagQuery.data, searchQuery.data, search]);
 
+  const hasError = tagsQuery.isError || recipesQuery.isError || byTagQuery.isError || searchQuery.isError;
+  const isLoading = recipesQuery.isLoading || byTagQuery.isLoading || searchQuery.isLoading;
+
   return (
     <div className="page">
       <SectionHeading title={t("browse.title")} />
@@ -56,17 +60,23 @@ export function BrowsePage() {
             value={selectedTagId}
             onChange={(event) => setSelectedTagId(event.target.value === "all" ? "all" : Number(event.target.value))}
           >
-            <option value="all">All</option>
-            {tagsQuery.data?.map((tag) => (
+            <option value="all">{t("browse.allTags")}</option>
+            {tagsQuery.data?.map((tag) => {
+              const localizedTag = localizeTag(tag, i18n.language);
+              return (
               <option key={tag.tagId ?? tag.name} value={tag.tagId ?? 0}>
-                {tag.name}
+                {localizedTag.name}
               </option>
-            ))}
+              );
+            })}
           </select>
         </label>
       </section>
 
       <SectionHeading title={t("browse.results")} />
+      {hasError ? <p>{t("common.error")}</p> : null}
+      {isLoading ? <p>{t("common.loading")}</p> : null}
+      {!hasError && !isLoading && recipes.length === 0 ? <p className="muted">{t("browse.noResults")}</p> : null}
       <div className="grid">
         {recipes.map((recipe) => (
           <RecipeCard key={recipe.recipeId ?? recipe.title} recipe={recipe} />

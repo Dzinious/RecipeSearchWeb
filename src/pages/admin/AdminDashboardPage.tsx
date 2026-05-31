@@ -6,9 +6,10 @@ import { adminLogsApi, ingredientsApi, recipesApi, tagsApi, usersApi } from "../
 import { useAuth } from "../../shared/auth/AuthContext";
 import { SectionHeading } from "../../shared/components/SectionHeading";
 import { useLocale } from "../../shared/hooks/useLocale";
+import { localizeIngredient, localizeRecipe, localizeTag } from "../../shared/localization/entityLocalization";
 
 export function AdminDashboardPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { session } = useAuth();
   const { formatDateTime, sortText } = useLocale();
   const queryClient = useQueryClient();
@@ -47,11 +48,19 @@ export function AdminDashboardPage() {
     },
   });
 
-  const sortedTags = useMemo(() => sortText(tagsQuery.data ?? [], (tag) => tag.name), [sortText, tagsQuery.data]);
-  const sortedIngredients = useMemo(
-    () => sortText(ingredientsQuery.data ?? [], (ingredient) => ingredient.name),
-    [ingredientsQuery.data, sortText],
+  const sortedTags = useMemo(
+    () => sortText((tagsQuery.data ?? []).map((tag) => localizeTag(tag, i18n.language)), (tag) => tag.name),
+    [i18n.language, sortText, tagsQuery.data],
   );
+  const sortedIngredients = useMemo(
+    () =>
+      sortText(
+        (ingredientsQuery.data ?? []).map((ingredient) => localizeIngredient(ingredient, i18n.language)),
+        (ingredient) => ingredient.name,
+      ),
+    [i18n.language, ingredientsQuery.data, sortText],
+  );
+  const hasError = tagsQuery.isError || ingredientsQuery.isError || recipesQuery.isError || usersQuery.isError || logsQuery.isError;
 
   const handleCreateTag = (event: FormEvent) => {
     event.preventDefault();
@@ -66,19 +75,20 @@ export function AdminDashboardPage() {
   return (
     <div className="page">
       <SectionHeading title={t("admin.title")} subtitle={t("admin.subtitle")} />
+      {hasError ? <p>{t("common.error")}</p> : null}
 
       <div className="metrics">
-        <div className="card metric"><span>Recipes</span><strong>{recipesQuery.data?.length ?? 0}</strong></div>
-        <div className="card metric"><span>Tags</span><strong>{tagsQuery.data?.length ?? 0}</strong></div>
-        <div className="card metric"><span>Ingredients</span><strong>{ingredientsQuery.data?.length ?? 0}</strong></div>
-        <div className="card metric"><span>Users</span><strong>{usersQuery.data?.length ?? 0}</strong></div>
+        <div className="card metric"><span>{t("admin.metricsRecipes")}</span><strong>{recipesQuery.data?.length ?? 0}</strong></div>
+        <div className="card metric"><span>{t("admin.metricsTags")}</span><strong>{tagsQuery.data?.length ?? 0}</strong></div>
+        <div className="card metric"><span>{t("admin.metricsIngredients")}</span><strong>{ingredientsQuery.data?.length ?? 0}</strong></div>
+        <div className="card metric"><span>{t("admin.metricsUsers")}</span><strong>{usersQuery.data?.length ?? 0}</strong></div>
       </div>
 
       <div className="two-column">
         <form className="card form-card" onSubmit={handleCreateTag}>
           <SectionHeading title={t("admin.tags")} />
           <label className="field">
-            <span>Tag name</span>
+            <span>{t("admin.tagName")}</span>
             <input value={newTagName} onChange={(event) => setNewTagName(event.target.value)} />
           </label>
           <button className="button" type="submit">{t("common.create")}</button>
@@ -105,14 +115,14 @@ export function AdminDashboardPage() {
         <form className="card form-card" onSubmit={handleCreateIngredient}>
           <SectionHeading title={t("admin.ingredients")} />
           <label className="field">
-            <span>Ingredient name</span>
+            <span>{t("admin.ingredientName")}</span>
             <input
               value={newIngredient.name}
               onChange={(event) => setNewIngredient((current) => ({ ...current, name: event.target.value }))}
             />
           </label>
           <label className="field">
-            <span>Description</span>
+            <span>{t("admin.description")}</span>
             <textarea
               value={newIngredient.description}
               onChange={(event) => setNewIngredient((current) => ({ ...current, description: event.target.value }))}
@@ -146,9 +156,11 @@ export function AdminDashboardPage() {
         <section className="card">
           <SectionHeading title={t("admin.recipes")} />
           <ul className="list">
-            {recipesQuery.data?.map((recipe) => (
+            {recipesQuery.data?.map((recipe) => {
+              const localizedRecipe = localizeRecipe(recipe, i18n.language);
+              return (
               <li key={recipe.recipeId ?? recipe.title}>
-                <span>{recipe.title}</span>
+                <span>{localizedRecipe.title}</span>
                 {recipe.recipeId ? (
                   <button
                     className="button button-secondary"
@@ -163,7 +175,8 @@ export function AdminDashboardPage() {
                   </button>
                 ) : null}
               </li>
-            ))}
+              );
+            })}
           </ul>
         </section>
 

@@ -6,9 +6,10 @@ import { authApi, preferencesApi, tagsApi } from "../shared/api/services";
 import { useAuth } from "../shared/auth/AuthContext";
 import { SectionHeading } from "../shared/components/SectionHeading";
 import type { PreferenceType } from "../shared/api/types";
+import { localizeTag, localizeUserPreference } from "../shared/localization/entityLocalization";
 
 export function AccountPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { session, signIn } = useAuth();
   const queryClient = useQueryClient();
   const [loginData, setLoginData] = useState({ email: "", password: "" });
@@ -54,8 +55,11 @@ export function AccountPage() {
   });
 
   const sortedPreferences = useMemo(
-    () => [...(preferencesQuery.data ?? [])].sort((left, right) => (left.tagName ?? "").localeCompare(right.tagName ?? "")),
-    [preferencesQuery.data],
+    () =>
+      [...(preferencesQuery.data ?? [])]
+        .map((preference) => localizeUserPreference(preference, i18n.language))
+        .sort((left, right) => (left.tagName ?? "").localeCompare(right.tagName ?? "")),
+    [i18n.language, preferencesQuery.data],
   );
 
   const handleLogin = (event: FormEvent) => {
@@ -77,14 +81,14 @@ export function AccountPage() {
           <form className="card form-card" onSubmit={handleLogin}>
             <SectionHeading title={t("account.loginTitle")} />
             <label className="field">
-              <span>Email</span>
+              <span>{t("account.email")}</span>
               <input
                 value={loginData.email}
                 onChange={(event) => setLoginData((current) => ({ ...current, email: event.target.value }))}
               />
             </label>
             <label className="field">
-              <span>Password</span>
+              <span>{t("account.password")}</span>
               <input
                 type="password"
                 value={loginData.password}
@@ -99,21 +103,21 @@ export function AccountPage() {
           <form className="card form-card" onSubmit={handleRegister}>
             <SectionHeading title={t("account.registerTitle")} />
             <label className="field">
-              <span>Username</span>
+              <span>{t("account.username")}</span>
               <input
                 value={registerData.username}
                 onChange={(event) => setRegisterData((current) => ({ ...current, username: event.target.value }))}
               />
             </label>
             <label className="field">
-              <span>Email</span>
+              <span>{t("account.email")}</span>
               <input
                 value={registerData.email}
                 onChange={(event) => setRegisterData((current) => ({ ...current, email: event.target.value }))}
               />
             </label>
             <label className="field">
-              <span>Password</span>
+              <span>{t("account.password")}</span>
               <input
                 type="password"
                 value={registerData.password}
@@ -132,11 +136,14 @@ export function AccountPage() {
             <div className="inline-form">
               <select value={preferenceTagId} onChange={(event) => setPreferenceTagId(Number(event.target.value))}>
                 <option value={0}>{t("account.selectTag")}</option>
-                {tagsQuery.data?.map((tag) => (
-                  <option key={tag.tagId ?? tag.name} value={tag.tagId ?? 0}>
-                    {tag.name}
-                  </option>
-                ))}
+                {tagsQuery.data?.map((tag) => {
+                  const localizedTag = localizeTag(tag, i18n.language);
+                  return (
+                    <option key={tag.tagId ?? tag.name} value={tag.tagId ?? 0}>
+                      {localizedTag.name}
+                    </option>
+                  );
+                })}
               </select>
               <select
                 aria-label={t("account.preferenceType")}

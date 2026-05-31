@@ -169,6 +169,11 @@ textarea {
   background: var(--primary-strong);
 }
 
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .button-secondary {
   background: var(--secondary);
   color: var(--text);
@@ -241,6 +246,10 @@ textarea {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 0.8rem;
+}
+
+.pill-row:last-child {
+  margin-bottom: 0;
 }
 
 .recipe-card__meta span,
