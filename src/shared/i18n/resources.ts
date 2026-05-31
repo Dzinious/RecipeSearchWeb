@@ -22,7 +22,7 @@ export const resources = {
       },
       home: {
         title: "RecipeSearch Web",
-        subtitle: "Веб-клієнт для перегляду рецептів, керування вподобаннями та адміністрування системи.",
+        subtitle: "Вебклієнт для перегляду рецептів, керування вподобаннями та адміністрування системи.",
         featured: "Випадковий рецепт",
         latest: "Усі рецепти",
         refreshRandom: "Оновити випадковий рецепт",
@@ -42,6 +42,10 @@ export const resources = {
         preferencesTitle: "Мої вподобання",
         noPreferences: "У вас ще немає вподобань.",
         signedInAs: "Ви увійшли як",
+        selectTag: "Оберіть тег",
+        preferenceType: "Тип вподобання",
+        like: "Подобається",
+        dislike: "Уникати",
       },
       pantry: {
         title: "IoT-комора",
@@ -52,7 +56,7 @@ export const resources = {
       },
       admin: {
         title: "Панель адміністрування",
-        subtitle: "Керуйте користувачами, контентом та журналом дій системи.",
+        subtitle: "Керуйте користувачами, контентом і журналом дій системи.",
         tags: "Теги",
         ingredients: "Інгредієнти",
         recipes: "Рецепти",
@@ -64,7 +68,7 @@ export const resources = {
         instructions: "Інструкції",
         reviews: "Відгуки",
         iotStatus: "IoT-статус",
-        missing: "Немає даних про рецепт.",
+        missing: "Дані рецепта недоступні.",
       },
     },
   },
@@ -111,6 +115,10 @@ export const resources = {
         preferencesTitle: "My preferences",
         noPreferences: "You do not have any preferences yet.",
         signedInAs: "Signed in as",
+        selectTag: "Select a tag",
+        preferenceType: "Preference type",
+        like: "Like",
+        dislike: "Avoid",
       },
       pantry: {
         title: "IoT pantry",

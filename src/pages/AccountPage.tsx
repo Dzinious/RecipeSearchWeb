@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { authApi, preferencesApi, tagsApi } from "../shared/api/services";
 import { useAuth } from "../shared/auth/AuthContext";
 import { SectionHeading } from "../shared/components/SectionHeading";
+import type { PreferenceType } from "../shared/api/types";
 
 export function AccountPage() {
   const { t } = useTranslation();
@@ -13,6 +14,7 @@ export function AccountPage() {
   const [loginData, setLoginData] = useState({ email: "", password: "" });
   const [registerData, setRegisterData] = useState({ username: "", email: "", password: "" });
   const [preferenceTagId, setPreferenceTagId] = useState(0);
+  const [preferenceType, setPreferenceType] = useState<PreferenceType>("Like");
 
   const tagsQuery = useQuery({ queryKey: ["tags"], queryFn: tagsApi.getAll });
   const preferencesQuery = useQuery({
@@ -41,11 +43,12 @@ export function AccountPage() {
     mutationFn: () =>
       preferencesApi.create(session!.token, {
         tagId: preferenceTagId,
-        preferenceType: 0,
+        preferenceType: preferenceType === "Dislike" ? 1 : 0,
         markerColor: "#65743A",
       }),
     onSuccess: () => {
       setPreferenceTagId(0);
+      setPreferenceType("Like");
       void queryClient.invalidateQueries({ queryKey: ["preferences"] });
     },
   });
@@ -128,12 +131,20 @@ export function AccountPage() {
             <SectionHeading title={t("account.preferencesTitle")} subtitle={`${t("account.signedInAs")} ${session.role ?? "User"}`} />
             <div className="inline-form">
               <select value={preferenceTagId} onChange={(event) => setPreferenceTagId(Number(event.target.value))}>
-                <option value={0}>Select tag</option>
+                <option value={0}>{t("account.selectTag")}</option>
                 {tagsQuery.data?.map((tag) => (
                   <option key={tag.tagId ?? tag.name} value={tag.tagId ?? 0}>
                     {tag.name}
                   </option>
                 ))}
+              </select>
+              <select
+                aria-label={t("account.preferenceType")}
+                value={preferenceType}
+                onChange={(event) => setPreferenceType(event.target.value as PreferenceType)}
+              >
+                <option value="Like">{t("account.like")}</option>
+                <option value="Dislike">{t("account.dislike")}</option>
               </select>
               <button className="button" onClick={() => createPreferenceMutation.mutate()} disabled={!preferenceTagId}>
                 {t("common.save")}
@@ -143,7 +154,10 @@ export function AccountPage() {
             <ul className="list">
               {sortedPreferences.map((preference) => (
                 <li key={preference.userPreferencesId}>
-                  <span>{preference.tagName ?? `Tag #${preference.tagId}`}</span>
+                  <span>
+                    {preference.tagName ?? `Tag #${preference.tagId}`} ·{" "}
+                    {preference.preferenceType === "Dislike" ? t("account.dislike") : t("account.like")}
+                  </span>
                   <button
                     className="button button-secondary"
                     onClick={() =>
