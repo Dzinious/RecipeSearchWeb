@@ -1,0 +1,165 @@
+import { useMemo, useState } from "react";
+import type { FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { authApi, preferencesApi, tagsApi } from "../shared/api/services";
+import { useAuth } from "../shared/auth/AuthContext";
+import { SectionHeading } from "../shared/components/SectionHeading";
+
+export function AccountPage() {
+  const { t } = useTranslation();
+  const { session, signIn } = useAuth();
+  const queryClient = useQueryClient();
+  const [loginData, setLoginData] = useState({ email: "", password: "" });
+  const [registerData, setRegisterData] = useState({ username: "", email: "", password: "" });
+  const [preferenceTagId, setPreferenceTagId] = useState(0);
+
+  const tagsQuery = useQuery({ queryKey: ["tags"], queryFn: tagsApi.getAll });
+  const preferencesQuery = useQuery({
+    queryKey: ["preferences", session?.token],
+    queryFn: () => preferencesApi.getMine(session!.token),
+    enabled: Boolean(session?.token),
+  });
+
+  const loginMutation = useMutation({
+    mutationFn: () => authApi.login(loginData.email, loginData.password),
+    onSuccess: (response) => {
+      signIn(response.token);
+      void queryClient.invalidateQueries({ queryKey: ["preferences"] });
+    },
+  });
+
+  const registerMutation = useMutation({
+    mutationFn: () => authApi.register(registerData.username, registerData.email, registerData.password),
+    onSuccess: (response) => {
+      signIn(response.token);
+      void queryClient.invalidateQueries({ queryKey: ["preferences"] });
+    },
+  });
+
+  const createPreferenceMutation = useMutation({
+    mutationFn: () =>
+      preferencesApi.create(session!.token, {
+        tagId: preferenceTagId,
+        preferenceType: 0,
+        markerColor: "#65743A",
+      }),
+    onSuccess: () => {
+      setPreferenceTagId(0);
+      void queryClient.invalidateQueries({ queryKey: ["preferences"] });
+    },
+  });
+
+  const sortedPreferences = useMemo(
+    () => [...(preferencesQuery.data ?? [])].sort((left, right) => (left.tagName ?? "").localeCompare(right.tagName ?? "")),
+    [preferencesQuery.data],
+  );
+
+  const handleLogin = (event: FormEvent) => {
+    event.preventDefault();
+    loginMutation.mutate();
+  };
+
+  const handleRegister = (event: FormEvent) => {
+    event.preventDefault();
+    registerMutation.mutate();
+  };
+
+  return (
+    <div className="page">
+      <SectionHeading title={t("account.title")} />
+
+      {!session ? (
+        <div className="two-column">
+          <form className="card form-card" onSubmit={handleLogin}>
+            <SectionHeading title={t("account.loginTitle")} />
+            <label className="field">
+              <span>Email</span>
+              <input
+                value={loginData.email}
+                onChange={(event) => setLoginData((current) => ({ ...current, email: event.target.value }))}
+              />
+            </label>
+            <label className="field">
+              <span>Password</span>
+              <input
+                type="password"
+                value={loginData.password}
+                onChange={(event) => setLoginData((current) => ({ ...current, password: event.target.value }))}
+              />
+            </label>
+            <button className="button" type="submit">
+              {t("common.signIn")}
+            </button>
+          </form>
+
+          <form className="card form-card" onSubmit={handleRegister}>
+            <SectionHeading title={t("account.registerTitle")} />
+            <label className="field">
+              <span>Username</span>
+              <input
+                value={registerData.username}
+                onChange={(event) => setRegisterData((current) => ({ ...current, username: event.target.value }))}
+              />
+            </label>
+            <label className="field">
+              <span>Email</span>
+              <input
+                value={registerData.email}
+                onChange={(event) => setRegisterData((current) => ({ ...current, email: event.target.value }))}
+              />
+            </label>
+            <label className="field">
+              <span>Password</span>
+              <input
+                type="password"
+                value={registerData.password}
+                onChange={(event) => setRegisterData((current) => ({ ...current, password: event.target.value }))}
+              />
+            </label>
+            <button className="button" type="submit">
+              {t("common.register")}
+            </button>
+          </form>
+        </div>
+      ) : (
+        <div className="stack">
+          <section className="card">
+            <SectionHeading title={t("account.preferencesTitle")} subtitle={`${t("account.signedInAs")} ${session.role ?? "User"}`} />
+            <div className="inline-form">
+              <select value={preferenceTagId} onChange={(event) => setPreferenceTagId(Number(event.target.value))}>
+                <option value={0}>Select tag</option>
+                {tagsQuery.data?.map((tag) => (
+                  <option key={tag.tagId ?? tag.name} value={tag.tagId ?? 0}>
+                    {tag.name}
+                  </option>
+                ))}
+              </select>
+              <button className="button" onClick={() => createPreferenceMutation.mutate()} disabled={!preferenceTagId}>
+                {t("common.save")}
+              </button>
+            </div>
+            {sortedPreferences.length === 0 ? <p className="muted">{t("account.noPreferences")}</p> : null}
+            <ul className="list">
+              {sortedPreferences.map((preference) => (
+                <li key={preference.userPreferencesId}>
+                  <span>{preference.tagName ?? `Tag #${preference.tagId}`}</span>
+                  <button
+                    className="button button-secondary"
+                    onClick={() =>
+                      void preferencesApi.delete(session.token, preference.userPreferencesId).then(() =>
+                        queryClient.invalidateQueries({ queryKey: ["preferences"] }),
+                      )
+                    }
+                  >
+                    {t("common.delete")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
