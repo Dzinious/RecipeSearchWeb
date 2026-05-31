@@ -15,6 +15,18 @@ export function AdminDashboardPage() {
   const queryClient = useQueryClient();
   const [newTagName, setNewTagName] = useState("");
   const [newIngredient, setNewIngredient] = useState({ name: "", description: "" });
+  const [newRecipe, setNewRecipe] = useState({
+    title: "",
+    imageUrl: "",
+    description: "",
+    instructions: "",
+    difficulty: 0,
+    calories: 0,
+    proteins: 0,
+    carbs: 0,
+    fats: 0,
+    cookingMinutes: 0,
+  });
 
   const tagsQuery = useQuery({ queryKey: ["tags"], queryFn: tagsApi.getAll });
   const ingredientsQuery = useQuery({ queryKey: ["ingredients"], queryFn: ingredientsApi.getAll });
@@ -48,6 +60,25 @@ export function AdminDashboardPage() {
     },
   });
 
+  const createRecipeMutation = useMutation({
+    mutationFn: () => recipesApi.create(session!.token, newRecipe),
+    onSuccess: () => {
+      setNewRecipe({
+        title: "",
+        imageUrl: "",
+        description: "",
+        instructions: "",
+        difficulty: 0,
+        calories: 0,
+        proteins: 0,
+        carbs: 0,
+        fats: 0,
+        cookingMinutes: 0,
+      });
+      void queryClient.invalidateQueries({ queryKey: ["recipes"] });
+    },
+  });
+
   const sortedTags = useMemo(
     () => sortText((tagsQuery.data ?? []).map((tag) => localizeTag(tag, i18n.language)), (tag) => tag.name),
     [i18n.language, sortText, tagsQuery.data],
@@ -72,6 +103,11 @@ export function AdminDashboardPage() {
     createIngredientMutation.mutate();
   };
 
+  const handleCreateRecipe = (event: FormEvent) => {
+    event.preventDefault();
+    createRecipeMutation.mutate();
+  };
+
   return (
     <div className="page">
       <SectionHeading title={t("admin.title")} subtitle={t("admin.subtitle")} />
@@ -85,6 +121,96 @@ export function AdminDashboardPage() {
       </div>
 
       <div className="two-column">
+        <form className="card form-card" onSubmit={handleCreateRecipe}>
+          <SectionHeading title={t("admin.createRecipe")} />
+          <label className="field">
+            <span>{t("admin.recipeTitle")}</span>
+            <input value={newRecipe.title} onChange={(event) => setNewRecipe((current) => ({ ...current, title: event.target.value }))} />
+          </label>
+          <label className="field">
+            <span>{t("admin.imageUrl")}</span>
+            <input value={newRecipe.imageUrl} onChange={(event) => setNewRecipe((current) => ({ ...current, imageUrl: event.target.value }))} />
+          </label>
+          <label className="field">
+            <span>{t("admin.description")}</span>
+            <textarea
+              value={newRecipe.description}
+              onChange={(event) => setNewRecipe((current) => ({ ...current, description: event.target.value }))}
+            />
+          </label>
+          <label className="field">
+            <span>{t("admin.instructions")}</span>
+            <textarea
+              value={newRecipe.instructions}
+              onChange={(event) => setNewRecipe((current) => ({ ...current, instructions: event.target.value }))}
+            />
+          </label>
+          <div className="two-column">
+            <label className="field">
+              <span>{t("browse.difficulty")}</span>
+              <select
+                value={newRecipe.difficulty}
+                onChange={(event) => setNewRecipe((current) => ({ ...current, difficulty: Number(event.target.value) }))}
+              >
+                <option value={0}>{t("admin.difficultyEasy")}</option>
+                <option value={1}>{t("admin.difficultyMedium")}</option>
+                <option value={2}>{t("admin.difficultyHard")}</option>
+              </select>
+            </label>
+            <label className="field">
+              <span>{t("admin.cookingMinutes")}</span>
+              <input
+                type="number"
+                min={0}
+                value={newRecipe.cookingMinutes}
+                onChange={(event) => setNewRecipe((current) => ({ ...current, cookingMinutes: Number(event.target.value) }))}
+              />
+            </label>
+          </div>
+          <div className="two-column">
+            <label className="field">
+              <span>{t("admin.calories")}</span>
+              <input
+                type="number"
+                min={0}
+                value={newRecipe.calories}
+                onChange={(event) => setNewRecipe((current) => ({ ...current, calories: Number(event.target.value) }))}
+              />
+            </label>
+            <label className="field">
+              <span>{t("admin.proteins")}</span>
+              <input
+                type="number"
+                min={0}
+                value={newRecipe.proteins}
+                onChange={(event) => setNewRecipe((current) => ({ ...current, proteins: Number(event.target.value) }))}
+              />
+            </label>
+          </div>
+          <div className="two-column">
+            <label className="field">
+              <span>{t("admin.carbs")}</span>
+              <input
+                type="number"
+                min={0}
+                value={newRecipe.carbs}
+                onChange={(event) => setNewRecipe((current) => ({ ...current, carbs: Number(event.target.value) }))}
+              />
+            </label>
+            <label className="field">
+              <span>{t("admin.fats")}</span>
+              <input
+                type="number"
+                min={0}
+                value={newRecipe.fats}
+                onChange={(event) => setNewRecipe((current) => ({ ...current, fats: Number(event.target.value) }))}
+              />
+            </label>
+          </div>
+          <button className="button" type="submit">{t("common.create")}</button>
+        </form>
+
+        <div className="stack">
         <form className="card form-card" onSubmit={handleCreateTag}>
           <SectionHeading title={t("admin.tags")} />
           <label className="field">
@@ -150,6 +276,7 @@ export function AdminDashboardPage() {
             ))}
           </ul>
         </form>
+        </div>
       </div>
 
       <div className="two-column">

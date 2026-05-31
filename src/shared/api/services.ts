@@ -41,6 +41,26 @@ export const recipesApi = {
     const { data } = await apiClient.get<Recipe[]>("api/Recipe");
     return data.map(normalizeRecipe);
   },
+  async create(
+    token: string,
+    payload: {
+      title: string;
+      imageUrl: string;
+      description: string;
+      instructions: string;
+      difficulty: number;
+      calories: number;
+      proteins: number;
+      carbs: number;
+      fats: number;
+      cookingMinutes: number;
+    },
+  ) {
+    const { data } = await apiClient.post<Recipe>("api/Recipe", payload, {
+      headers: withAuth(token),
+    });
+    return normalizeRecipe(data);
+  },
   async getRandom() {
     const { data } = await apiClient.get<Recipe>("api/Recipe/random");
     return normalizeRecipe(data);
