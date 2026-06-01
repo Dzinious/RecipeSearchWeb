@@ -261,6 +261,16 @@ textarea {
   font-size: 0.9rem;
 }
 
+.pill-preference {
+  color: #1f1a12;
+  border: 1px solid rgba(44, 38, 27, 0.12);
+}
+
+.pill-iot {
+  background: #dff3ea;
+  color: #22543d;
+}
+
 .detail-hero {
   padding: 0;
   overflow: hidden;

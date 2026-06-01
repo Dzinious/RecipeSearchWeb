@@ -2,13 +2,16 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { Recipe } from "../shared/api/types";
-import { recipesApi, tagsApi } from "../shared/api/services";
+import { preferencesApi, recipesApi, smartScaleApi, tagsApi } from "../shared/api/services";
 import { RecipeCard } from "../shared/components/RecipeCard";
 import { SectionHeading } from "../shared/components/SectionHeading";
+import { useAuth } from "../shared/auth/AuthContext";
 import { localizeTag } from "../shared/localization/entityLocalization";
+import { aggregateStockItems, getPreferenceColor } from "../shared/presentation/recipeDecorations";
 
 export function BrowsePage() {
   const { t, i18n } = useTranslation();
+  const { session } = useAuth();
   const [search, setSearch] = useState("");
   const [selectedTagId, setSelectedTagId] = useState<number | "all">("all");
 
@@ -24,6 +27,22 @@ export function BrowsePage() {
     queryKey: ["recipes", "search", search],
     queryFn: () => recipesApi.search(search),
     enabled: search.trim().length > 0,
+  });
+  const preferencesQuery = useQuery({
+    queryKey: ["preferences", session?.token],
+    queryFn: () => preferencesApi.getMine(session!.token),
+    enabled: Boolean(session?.token),
+  });
+  const scalesQuery = useQuery({
+    queryKey: ["scales", session?.token],
+    queryFn: () => smartScaleApi.getAll(session!.token),
+    enabled: Boolean(session?.token),
+  });
+  const scaleDetailsQuery = useQuery({
+    queryKey: ["scale-details", session?.token, (scalesQuery.data ?? []).map((scale) => scale.smartScaleId).join(",")],
+    queryFn: () =>
+      Promise.all((scalesQuery.data ?? []).map((scale) => smartScaleApi.getDetails(session!.token, scale.smartScaleId))),
+    enabled: Boolean(session?.token && scalesQuery.data?.length),
   });
 
   const recipes = useMemo(() => {
@@ -43,6 +62,30 @@ export function BrowsePage() {
 
   const hasError = tagsQuery.isError || recipesQuery.isError || byTagQuery.isError || searchQuery.isError;
   const isLoading = recipesQuery.isLoading || byTagQuery.isLoading || searchQuery.isLoading;
+  const recipeTagsQuery = useQuery({
+    queryKey: ["browse-recipe-tags", recipes.map((recipe) => recipe.recipeId).join(",")],
+    queryFn: async () => {
+      const entries = await Promise.all(
+        recipes.filter((recipe) => recipe.recipeId).map(async (recipe) => [recipe.recipeId!, await recipesApi.getTags(recipe.recipeId!)] as const),
+      );
+      return Object.fromEntries(entries);
+    },
+    enabled: recipes.length > 0,
+  });
+  const preferences = preferencesQuery.data ?? [];
+  const stockByIngredientId = aggregateStockItems(scaleDetailsQuery.data ?? []);
+  const getCardDecorations = (recipeId: number | null, ingredientIds: number[]) => {
+    const tags = recipeId ? recipeTagsQuery.data?.[recipeId] ?? [] : [];
+    const preferenceMatches = tags
+      .map((tag) => {
+        const preference = preferences.find((item) => item.tagId === tag.tagId);
+        if (!preference) return null;
+        return { label: tag.tagName, color: getPreferenceColor(preference) };
+      })
+      .filter((item): item is { label: string; color: string } => Boolean(item));
+    const iotCount = ingredientIds.filter((ingredientId) => stockByIngredientId.has(ingredientId)).length;
+    return { preferenceMatches, iotCount };
+  };
 
   return (
     <div className="page">
@@ -79,7 +122,14 @@ export function BrowsePage() {
       {!hasError && !isLoading && recipes.length === 0 ? <p className="muted">{t("browse.noResults")}</p> : null}
       <div className="grid">
         {recipes.map((recipe) => (
-          <RecipeCard key={recipe.recipeId ?? recipe.title} recipe={recipe} />
+          <RecipeCard
+            key={recipe.recipeId ?? recipe.title}
+            recipe={recipe}
+            {...getCardDecorations(
+              recipe.recipeId,
+              recipe.ingredients.map((ingredient) => ingredient.ingredientId),
+            )}
+          />
         ))}
       </div>
     </div>

@@ -3,12 +3,13 @@ import type { FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { recipesApi, reviewsApi, smartScaleApi } from "../shared/api/services";
+import { preferencesApi, recipesApi, reviewsApi, smartScaleApi } from "../shared/api/services";
 import { toAbsoluteImageUrl } from "../shared/api/client";
 import { SectionHeading } from "../shared/components/SectionHeading";
 import { useAuth } from "../shared/auth/AuthContext";
 import { useLocale } from "../shared/hooks/useLocale";
 import { localizeRecipe, localizeRecipeTag, localizeReview, localizeSmartScaleDetails } from "../shared/localization/entityLocalization";
+import { aggregateStockItems, getPreferenceColor } from "../shared/presentation/recipeDecorations";
 
 export function RecipeDetailsPage() {
   const { recipeId } = useParams();
@@ -35,15 +36,21 @@ export function RecipeDetailsPage() {
     queryFn: () => reviewsApi.getByRecipe(parsedRecipeId),
     enabled: Number.isFinite(parsedRecipeId),
   });
+  const preferencesQuery = useQuery({
+    queryKey: ["preferences", session?.token],
+    queryFn: () => preferencesApi.getMine(session!.token),
+    enabled: Boolean(session?.token),
+  });
   const scalesQuery = useQuery({
     queryKey: ["scales", session?.token],
     queryFn: () => smartScaleApi.getAll(session!.token),
     enabled: Boolean(session?.token),
   });
   const scaleDetailsQuery = useQuery({
-    queryKey: ["scales", "details", session?.token, scalesQuery.data?.[0]?.smartScaleId],
-    queryFn: () => smartScaleApi.getDetails(session!.token, scalesQuery.data![0]!.smartScaleId),
-    enabled: Boolean(session?.token && scalesQuery.data?.[0]?.smartScaleId),
+    queryKey: ["scales", "details", session?.token, (scalesQuery.data ?? []).map((scale) => scale.smartScaleId).join(",")],
+    queryFn: () =>
+      Promise.all((scalesQuery.data ?? []).map((scale) => smartScaleApi.getDetails(session!.token, scale.smartScaleId))),
+    enabled: Boolean(session?.token && scalesQuery.data?.length),
   });
 
   const createReviewMutation = useMutation({
@@ -83,11 +90,18 @@ export function RecipeDetailsPage() {
   const recipe = localizeRecipe(recipeQuery.data, i18n.language);
   const localizedTags = (tagsQuery.data ?? []).map((tag) => localizeRecipeTag(tag, i18n.language));
   const localizedReviews = (reviewsQuery.data ?? []).map((review) => localizeReview(review, i18n.language));
-  const localizedScaleDetails = scaleDetailsQuery.data ? localizeSmartScaleDetails(scaleDetailsQuery.data, i18n.language) : null;
-  const localizedTrackedIngredients =
-    localizedScaleDetails?.stockItems.filter((stockItem) =>
-      recipe.ingredients.some((ingredient) => ingredient.ingredientId === stockItem.ingredientId),
-    ) ?? [];
+  const localizedScaleDetails = (scaleDetailsQuery.data ?? []).map((scale) => localizeSmartScaleDetails(scale, i18n.language));
+  const trackedByIngredientId = aggregateStockItems(localizedScaleDetails);
+  const localizedTrackedIngredients = [...trackedByIngredientId.values()].filter((stockItem) =>
+    recipe.ingredients.some((ingredient) => ingredient.ingredientId === stockItem.ingredientId),
+  );
+  const preferenceMatches = localizedTags
+    .map((tag) => {
+      const preference = (preferencesQuery.data ?? []).find((item) => item.tagId === tag.tagId);
+      if (!preference) return null;
+      return { label: tag.tagName, color: getPreferenceColor(preference) };
+    })
+    .filter((item): item is { label: string; color: string } => Boolean(item));
 
   return (
     <div className="page">
@@ -101,6 +115,15 @@ export function RecipeDetailsPage() {
             <span className="pill">{recipe.cookingMinutes} min</span>
             <span className="pill">{recipe.averageRating?.toFixed(1) ?? "0.0"}/5</span>
           </div>
+          {preferenceMatches.length ? (
+            <div className="pill-row">
+              {preferenceMatches.map((match) => (
+                <span className="pill pill-preference" key={match.label} style={{ backgroundColor: match.color }}>
+                  {match.label}
+                </span>
+              ))}
+            </div>
+          ) : null}
           {localizedTags.length ? (
             <div className="pill-row">
               {localizedTags.map((tag) => (
@@ -135,6 +158,17 @@ export function RecipeDetailsPage() {
             {recipe.ingredients.map((ingredient) => (
               <li key={ingredient.recipeIngredientId ?? `${ingredient.ingredientId}-${ingredient.ingredientName}`}>
                 <strong>{ingredient.ingredientName}</strong> - {ingredient.amount} {ingredient.unit}
+                {trackedByIngredientId.has(ingredient.ingredientId) ? (
+                  <>
+                    <span className="muted">{t("recipe.trackedOnScale")}</span>
+                    <span className="muted">
+                      {t("recipe.trackedWeight", {
+                        weight: trackedByIngredientId.get(ingredient.ingredientId)?.currentWeight ?? 0,
+                        unit: trackedByIngredientId.get(ingredient.ingredientId)?.unit ?? "",
+                      })}
+                    </span>
+                  </>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -147,7 +181,7 @@ export function RecipeDetailsPage() {
           ) : (
             <ul className="list">
               {localizedTrackedIngredients.map((item) => (
-                <li key={item.stockItemId}>
+                <li key={item.ingredientId}>
                   <strong>{item.ingredientName}</strong> - {item.currentWeight} {item.unit}
                 </li>
               ))}

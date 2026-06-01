@@ -45,7 +45,7 @@ export function AccountPage() {
       preferencesApi.create(session!.token, {
         tagId: preferenceTagId,
         preferenceType: preferenceType === "Dislike" ? 1 : 0,
-        markerColor: "#65743A",
+        markerColor: preferenceType === "Dislike" ? "#E7A4A4" : "#A8D5BA",
       }),
     onSuccess: () => {
       setPreferenceTagId(0);
