@@ -81,6 +81,24 @@ export const recipesApi = {
     const { data } = await apiClient.get<RecipeTag[]>(`api/Recipe/${recipeId}/tags`);
     return data.map(normalizeRecipeTag);
   },
+  async getIngredients(recipeId: number) {
+    const { data } = await apiClient.get<Recipe["ingredients"]>(`api/Recipe/${recipeId}/ingredients`);
+    return data.map((ingredient) => ({
+      ...ingredient,
+      recipeIngredientId: ingredient.recipeIngredientId ?? null,
+      amount: Number(ingredient.amount ?? 0),
+    }));
+  },
+  async addIngredient(token: string, recipeId: number, payload: { ingredientId: number; amount: number; unit: string }) {
+    await apiClient.post(`api/Recipe/${recipeId}/ingredients`, payload, {
+      headers: withAuth(token),
+    });
+  },
+  async addTag(token: string, recipeId: number, tagId: number) {
+    await apiClient.post(`api/Recipe/${recipeId}/tags/${tagId}`, undefined, {
+      headers: withAuth(token),
+    });
+  },
   async delete(token: string, recipeId: number) {
     await apiClient.delete(`api/Recipe/${recipeId}`, { headers: withAuth(token) });
   },

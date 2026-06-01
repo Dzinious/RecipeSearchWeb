@@ -15,6 +15,9 @@ export function AdminDashboardPage() {
   const queryClient = useQueryClient();
   const [newTagName, setNewTagName] = useState("");
   const [newIngredient, setNewIngredient] = useState({ name: "", description: "" });
+  const [selectedRecipeId, setSelectedRecipeId] = useState<number | null>(null);
+  const [recipeIngredient, setRecipeIngredient] = useState({ ingredientId: 0, amount: 0, unit: "g" });
+  const [recipeTagId, setRecipeTagId] = useState(0);
   const [newRecipe, setNewRecipe] = useState({
     title: "",
     imageUrl: "",
@@ -41,6 +44,16 @@ export function AdminDashboardPage() {
     queryFn: () => adminLogsApi.getAll(session!.token),
     enabled: Boolean(session?.token),
   });
+  const recipeIngredientsQuery = useQuery({
+    queryKey: ["admin-recipe-ingredients", selectedRecipeId],
+    queryFn: () => recipesApi.getIngredients(selectedRecipeId!),
+    enabled: Boolean(selectedRecipeId),
+  });
+  const recipeTagsQuery = useQuery({
+    queryKey: ["admin-recipe-tags", selectedRecipeId],
+    queryFn: () => recipesApi.getTags(selectedRecipeId!),
+    enabled: Boolean(selectedRecipeId),
+  });
 
   const createTagMutation = useMutation({
     mutationFn: () => tagsApi.create(session!.token, newTagName),
@@ -62,7 +75,7 @@ export function AdminDashboardPage() {
 
   const createRecipeMutation = useMutation({
     mutationFn: () => recipesApi.create(session!.token, newRecipe),
-    onSuccess: () => {
+    onSuccess: (createdRecipe) => {
       setNewRecipe({
         title: "",
         imageUrl: "",
@@ -75,7 +88,22 @@ export function AdminDashboardPage() {
         fats: 0,
         cookingMinutes: 0,
       });
+      setSelectedRecipeId(createdRecipe.recipeId ?? null);
       void queryClient.invalidateQueries({ queryKey: ["recipes"] });
+    },
+  });
+  const addRecipeIngredientMutation = useMutation({
+    mutationFn: () => recipesApi.addIngredient(session!.token, selectedRecipeId!, recipeIngredient),
+    onSuccess: () => {
+      setRecipeIngredient({ ingredientId: 0, amount: 0, unit: "g" });
+      void queryClient.invalidateQueries({ queryKey: ["admin-recipe-ingredients", selectedRecipeId] });
+    },
+  });
+  const addRecipeTagMutation = useMutation({
+    mutationFn: () => recipesApi.addTag(session!.token, selectedRecipeId!, recipeTagId),
+    onSuccess: () => {
+      setRecipeTagId(0);
+      void queryClient.invalidateQueries({ queryKey: ["admin-recipe-tags", selectedRecipeId] });
     },
   });
 
@@ -106,6 +134,14 @@ export function AdminDashboardPage() {
   const handleCreateRecipe = (event: FormEvent) => {
     event.preventDefault();
     createRecipeMutation.mutate();
+  };
+  const handleAddRecipeIngredient = (event: FormEvent) => {
+    event.preventDefault();
+    addRecipeIngredientMutation.mutate();
+  };
+  const handleAddRecipeTag = (event: FormEvent) => {
+    event.preventDefault();
+    addRecipeTagMutation.mutate();
   };
 
   return (
@@ -281,6 +317,84 @@ export function AdminDashboardPage() {
 
       <div className="two-column">
         <section className="card">
+          <SectionHeading title={t("admin.composeRecipe")} />
+          <label className="field">
+            <span>{t("admin.selectRecipe")}</span>
+            <select
+              value={selectedRecipeId ?? ""}
+              onChange={(event) => setSelectedRecipeId(event.target.value ? Number(event.target.value) : null)}
+            >
+              <option value=""></option>
+              {recipesQuery.data?.map((recipe) => {
+                const localizedRecipe = localizeRecipe(recipe, i18n.language);
+                return (
+                  <option key={recipe.recipeId ?? recipe.title} value={recipe.recipeId ?? ""}>
+                    {localizedRecipe.title}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+
+          <form className="stack" onSubmit={handleAddRecipeIngredient}>
+            <SectionHeading title={t("admin.addIngredient")} />
+            <label className="field">
+              <span>{t("admin.ingredientName")}</span>
+              <select
+                value={recipeIngredient.ingredientId}
+                onChange={(event) => setRecipeIngredient((current) => ({ ...current, ingredientId: Number(event.target.value) }))}
+              >
+                <option value={0}></option>
+                {sortedIngredients.map((ingredient) => (
+                  <option key={ingredient.ingredientId ?? ingredient.name} value={ingredient.ingredientId ?? 0}>
+                    {ingredient.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="two-column">
+              <label className="field">
+                <span>{t("admin.amount")}</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={recipeIngredient.amount}
+                  onChange={(event) => setRecipeIngredient((current) => ({ ...current, amount: Number(event.target.value) }))}
+                />
+              </label>
+              <label className="field">
+                <span>{t("admin.unit")}</span>
+                <input
+                  value={recipeIngredient.unit}
+                  onChange={(event) => setRecipeIngredient((current) => ({ ...current, unit: event.target.value }))}
+                />
+              </label>
+            </div>
+            <button className="button" type="submit" disabled={!selectedRecipeId || !recipeIngredient.ingredientId}>
+              {t("admin.addIngredient")}
+            </button>
+          </form>
+
+          <form className="stack" onSubmit={handleAddRecipeTag}>
+            <SectionHeading title={t("admin.addTag")} />
+            <label className="field">
+              <span>{t("admin.tags")}</span>
+              <select value={recipeTagId} onChange={(event) => setRecipeTagId(Number(event.target.value))}>
+                <option value={0}></option>
+                {sortedTags.map((tag) => (
+                  <option key={tag.tagId ?? tag.name} value={tag.tagId ?? 0}>
+                    {tag.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="button" type="submit" disabled={!selectedRecipeId || !recipeTagId}>
+              {t("admin.addTag")}
+            </button>
+          </form>
+        </section>
+
+        <section className="card">
           <SectionHeading title={t("admin.recipes")} />
           <ul className="list">
             {recipesQuery.data?.map((recipe) => {
@@ -306,7 +420,51 @@ export function AdminDashboardPage() {
             })}
           </ul>
         </section>
+      </div>
 
+      <div className="two-column">
+        <section className="card">
+          <SectionHeading title={t("admin.recipeIngredients")} />
+          {recipeIngredientsQuery.isLoading ? <p>{t("common.loading")}</p> : null}
+          <ul className="list">
+            {recipeIngredientsQuery.data?.map((ingredient) => {
+              const localizedIngredient = localizeIngredient(
+                {
+                  ingredientId: ingredient.ingredientId,
+                  name: ingredient.ingredientName,
+                  description: "",
+                },
+                i18n.language,
+              );
+              return (
+                <li key={ingredient.recipeIngredientId ?? `${ingredient.ingredientId}-${ingredient.ingredientName}`}>
+                  <span>{localizedIngredient.name}</span>
+                  <span className="muted">
+                    {ingredient.amount} {ingredient.unit}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section className="card">
+          <SectionHeading title={t("admin.recipeTags")} />
+          {recipeTagsQuery.isLoading ? <p>{t("common.loading")}</p> : null}
+          <ul className="list">
+            {recipeTagsQuery.data?.map((tag) => {
+              const localizedTag = localizeTag({ tagId: tag.tagId, name: tag.tagName }, i18n.language);
+              return (
+                <li key={tag.recipeTagId}>
+                  <span>{localizedTag.name}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
+
+      <div className="two-column">
         <section className="card">
           <SectionHeading title={t("admin.users")} />
           <ul className="list">
