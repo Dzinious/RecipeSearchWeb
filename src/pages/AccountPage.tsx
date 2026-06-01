@@ -5,12 +5,14 @@ import { useTranslation } from "react-i18next";
 import { authApi, preferencesApi, tagsApi } from "../shared/api/services";
 import { useAuth } from "../shared/auth/AuthContext";
 import { SectionHeading } from "../shared/components/SectionHeading";
+import { useLocale } from "../shared/hooks/useLocale";
 import type { PreferenceType } from "../shared/api/types";
 import { localizeTag, localizeUserPreference } from "../shared/localization/entityLocalization";
 
 export function AccountPage() {
   const { t, i18n } = useTranslation();
   const { session, signIn } = useAuth();
+  const { sortText } = useLocale();
   const queryClient = useQueryClient();
   const [loginData, setLoginData] = useState({ email: "", password: "" });
   const [registerData, setRegisterData] = useState({ username: "", email: "", password: "" });
@@ -56,10 +58,11 @@ export function AccountPage() {
 
   const sortedPreferences = useMemo(
     () =>
-      [...(preferencesQuery.data ?? [])]
-        .map((preference) => localizeUserPreference(preference, i18n.language))
-        .sort((left, right) => (left.tagName ?? "").localeCompare(right.tagName ?? "")),
-    [i18n.language, preferencesQuery.data],
+      sortText(
+        (preferencesQuery.data ?? []).map((preference) => localizeUserPreference(preference, i18n.language)),
+        (preference) => preference.tagName ?? "",
+      ),
+    [i18n.language, preferencesQuery.data, sortText],
   );
 
   const handleLogin = (event: FormEvent) => {

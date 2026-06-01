@@ -73,6 +73,10 @@ export const recipesApi = {
     const { data } = await apiClient.get<Recipe[]>(`api/Recipe/by-tag/${tagId}`);
     return data.map(normalizeRecipe);
   },
+  async getByDifficulty(difficulty: number) {
+    const { data } = await apiClient.get<Recipe[]>(`api/Recipe/difficulty/${difficulty}`);
+    return data.map(normalizeRecipe);
+  },
   async getOne(recipeId: number) {
     const { data } = await apiClient.get<Recipe>(`api/Recipe/${recipeId}`);
     return normalizeRecipe(data);

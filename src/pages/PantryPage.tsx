@@ -10,7 +10,7 @@ import { localizeIngredient, localizeSmartScaleDetails, localizeSmartScaleSummar
 export function PantryPage() {
   const { t, i18n } = useTranslation();
   const { session } = useAuth();
-  const { formatDateTime } = useLocale();
+  const { formatDateTime, sortText } = useLocale();
   const [selectedScaleId, setSelectedScaleId] = useState<number | null>(null);
 
   const ingredientsQuery = useQuery({ queryKey: ["ingredients"], queryFn: ingredientsApi.getAll });
@@ -28,11 +28,8 @@ export function PantryPage() {
   });
 
   const sortedIngredients = useMemo(
-    () =>
-      [...(ingredientsQuery.data ?? [])]
-        .map((ingredient) => localizeIngredient(ingredient, i18n.language))
-        .sort((left, right) => left.name.localeCompare(right.name)),
-    [i18n.language, ingredientsQuery.data],
+    () => sortText((ingredientsQuery.data ?? []).map((ingredient) => localizeIngredient(ingredient, i18n.language)), (ingredient) => ingredient.name),
+    [i18n.language, ingredientsQuery.data, sortText],
   );
   const hasError = ingredientsQuery.isError || scalesQuery.isError || scaleDetailsQuery.isError;
 

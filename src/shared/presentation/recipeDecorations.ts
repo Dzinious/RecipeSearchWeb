@@ -1,7 +1,7 @@
 import type { SmartScaleDetails, UserPreference } from "../api/types";
 
 export function getPreferenceColor(preference: Pick<UserPreference, "preferenceType" | "markerColor">) {
-  return preference.preferenceType === "Dislike" ? "#E7A4A4" : preference.markerColor || "#A8D5BA";
+  return preference.preferenceType === "Dislike" ? "#E7A4A4" : "#A8D5BA";
 }
 
 export function aggregateStockItems(scales: SmartScaleDetails[]) {

@@ -204,6 +204,8 @@ textarea {
   border-radius: 0.9rem;
   border: 1px solid var(--border);
   background: white;
+  direction: inherit;
+  unicode-bidi: plaintext;
 }
 
 .inline-form {
@@ -300,7 +302,7 @@ textarea {
 
 .filter-bar {
   display: grid;
-  grid-template-columns: 1.5fr 1fr;
+  grid-template-columns: 1.5fr 1fr 1fr;
   gap: 1rem;
 }
 
